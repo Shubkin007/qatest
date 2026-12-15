@@ -137,6 +137,14 @@ async function readState(env) {
   };
 }
 
+async function stateResponse(env) {
+  try {
+    return json(await readState(env));
+  } catch (error) {
+    return errorMessage(error.status || 500, error.message || "Не удалось прочитать расписание.");
+  }
+}
+
 async function writeState(env, state, initialized, expectedRevision) {
   const nextRevision = expectedRevision + 1;
   const result = await env.DB.prepare(
@@ -208,8 +216,17 @@ async function handle(request, env) {
     return json({ ok: true }, 200, { "Set-Cookie": sessionCookie("", 0) });
   }
 
+  const guestRequest = request.headers.get("X-Planner-Guest") === "1";
+  if (guestRequest) {
+    if (method === "GET" && url.pathname === "/api/state") return stateResponse(env);
+    return errorMessage(403, "Гостям доступен только просмотр.");
+  }
+
   const user = await findUser(request, env);
-  if (!user) return errorMessage(401, "Войдите в планировщик.");
+  if (!user) {
+    if (method === "GET" && url.pathname === "/api/state") return stateResponse(env);
+    return errorMessage(401, "Войдите в планировщик.");
+  }
   if (method !== "GET" && user.role === "viewer") return errorMessage(403, "У вас доступ только для просмотра.");
 
   if (url.pathname === "/api/session" && method === "GET") {
