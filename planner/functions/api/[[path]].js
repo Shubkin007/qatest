@@ -216,7 +216,7 @@ async function handle(request, env) {
     return json({ ok: true }, 200, { "Set-Cookie": sessionCookie("", 0) });
   }
 
-  const guestRequest = request.headers.get("X-Planner-Guest") === "1";
+  const guestRequest = request.headers.get("X-Planner-Guest") === "1" || url.searchParams.get("guest") === "1";
   if (guestRequest) {
     if (method === "GET" && url.pathname === "/api/state") return stateResponse(env);
     return errorMessage(403, "Гостям доступен только просмотр.");
